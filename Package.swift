@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "DevioartsCapacitorMdns",
+    name: "AcovanconisCapacitorMdns",
     platforms: [.iOS(.v16)],
     products: [
         .library(
-            name: "DevioartsCapacitorMdns",
+            name: "AcovanconisCapacitorMdns",
             targets: ["mDNSPlugin"])
     ],
     dependencies: [

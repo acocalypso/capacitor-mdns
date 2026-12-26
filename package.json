@@ -1,6 +1,6 @@
 {
   "name": "@acovanconis/capacitor-mdns",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "mDNS plugin for CapacitorJS",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
@@ -14,7 +14,7 @@
     "ios/Sources",
     "ios/Tests",
     "Package.swift",
-    "DevioartsCapacitorMdns.podspec"
+    "AcovanconisCapacitorMdns.podspec"
   ],
   "author": "Andy",
   "license": "MIT",
@@ -40,7 +40,7 @@
   ],
   "scripts": {
     "verify": "npm run verify:ios && npm run verify:android && npm run verify:web",
-    "verify:ios": "xcodebuild -scheme DevioartsCapacitorMdns -destination generic/platform=iOS",
+    "verify:ios": "xcodebuild -scheme AcovanconisCapacitorMdns -destination generic/platform=iOS",
     "verify:android": "cd android && ./gradlew clean build test && cd ..",
     "verify:web": "npm run build",
     "lint": "npm run eslint && npm run prettier -- --check && npm run swiftlint -- lint",
