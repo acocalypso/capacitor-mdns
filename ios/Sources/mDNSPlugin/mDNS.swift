@@ -234,7 +234,12 @@ public class MDNS: NSObject {
     /// Schedule a short debounce to finish discovery when the system becomes idle.
     private func scheduleSettleDebounce(_ ms: Int = 350) {
         settleDebounce?.cancel()
-        let wi = DispatchWorkItem { [weak self] in self?.finishDiscovery() }
+        let wi = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            // A found service without its address would be lost: wait for it, at most until the hard timeout.
+            if self.resolveMap.values.contains(where: { !$0.resolved }) { return }
+            self.finishDiscovery()
+        }
         settleDebounce = wi
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms), execute: wi)
     }
