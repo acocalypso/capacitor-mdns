@@ -3,21 +3,21 @@ import PackageDescription
 
 let package = Package(
     name: "DevioartsCapacitorMdns",
-    platforms: [.iOS(.v14)],
+    platforms: [.iOS(.v16)],
     products: [
         .library(
             name: "DevioartsCapacitorMdns",
             targets: ["mDNSPlugin"])
     ],
     dependencies: [
-        .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "7.0.0")
+        .package(url: "https://github.com/ionic-team/capacitor.git", from: "9.0.0")
     ],
     targets: [
         .target(
             name: "mDNSPlugin",
             dependencies: [
-                .product(name: "Capacitor", package: "capacitor-swift-pm"),
-                .product(name: "Cordova", package: "capacitor-swift-pm")
+                .product(name: "Capacitor", package: "capacitor"),
+                .product(name: "Cordova", package: "capacitor")
             ],
             path: "ios/Sources/mDNSPlugin"),
         .testTarget(

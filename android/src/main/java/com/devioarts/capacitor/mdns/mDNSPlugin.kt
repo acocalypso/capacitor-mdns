@@ -16,7 +16,7 @@ import org.json.JSONObject
  * - Never reject for runtime errors; always resolve with { error, errorMessage }.
  *
  * Parameters (strict, no legacy):
- * - startBroadcast: { type?: string, name?: string, port: number, txt?: Record<string,string> }  // txt ignored by Android
+ * - startBroadcast: { type?: string, name?: string, port: number, txt?: Record<string,string> }
  * - stopBroadcast:  {}
  * - discover:       { type?: string, name?: string, timeout?: number }
  *
@@ -26,7 +26,7 @@ import org.json.JSONObject
  * - discover       -> {
  *       error: boolean, errorMessage: string|null,
  *       servicesFound: number,
- *       services: Array<{ name, type, domain: "local.", port, hosts?: string[] }>
+ *       services: Array<{ name, type, domain: "local.", port, hosts?: string[], txt? }>
  *   }
  */
 @CapacitorPlugin(name = "mDNS")
@@ -83,6 +83,7 @@ class mDNSPlugin : Plugin() {
         val type = call.getString("type") ?: "_http._tcp."
         val name = call.getString("name") ?: (context?.packageName ?: "DevIOArtsMDNS")
         val port = call.getInt("port") ?: 0
+        val txt = call.getObject("txt")?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } }.orEmpty()
 
         if (port <= 0) {
             call.resolve(jsResultBroadcast(false, "", true, "Missing/invalid port"))
@@ -94,6 +95,7 @@ class mDNSPlugin : Plugin() {
                 typeRaw = type,
                 name = name,
                 port = port,
+                txt = txt,
                 onSuccess = { published ->
                     call.resolve(jsResultBroadcast(true, published, false, null))
                 },
@@ -139,13 +141,9 @@ class mDNSPlugin : Plugin() {
                         put("name", s.name)
                         put("type", s.type)         // Android returns full type with dot
                         put("domain", "local.")     // NSD is mDNS only
-                        // normalize hosts to [] or [addr]
-                        val hosts = JSONArray()
-                        val addr = s.host
-                        if (!addr.isNullOrEmpty()) hosts.put(addr)
-                        put("hosts", hosts)
+                        put("hosts", JSONArray(s.hosts))
                         put("port", s.port)
-                        // TXT not available via NSD -> omitted on Android
+                        if (s.txt.isNotEmpty()) put("txt", JSONObject(s.txt))
                     }
                 })
                 call.resolve(jsResultDiscover(false, null, arr))

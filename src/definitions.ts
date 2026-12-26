@@ -13,8 +13,7 @@ export type MdnsTxt = Record<string, string>;
  *
  * @remarks
  * - `hosts` contains resolved IPv4/IPv6 numeric addresses (no DNS names).
- * - iOS returns `txt` when present. Android (NSD) does not expose TXT records via public APIs,
- *   so `txt` is usually omitted on Android.
+ * - `txt` is present when the service publishes TXT records.
  * - `domain` is typically `"local."`.
  *
  * @public
@@ -40,7 +39,7 @@ export interface MdnsService {
   hosts: string[];
 
   /**
-   * TXT dictionary (key → value). Usually present on iOS; Android NSD does not populate this.
+   * TXT dictionary (key → value). Present when the service publishes TXT records.
    * @remarks Not all services publish TXT data.
    */
   txt?: MdnsTxt;
@@ -52,7 +51,6 @@ export interface MdnsService {
  * @remarks
  * - The `type` **must** end with a dot (`.`). If omitted, the implementation appends it.
  * - Instance `name` should be short and human-readable; the OS may append `" (n)"` to ensure uniqueness.
- * - Android NSD does not expose TXT records to other apps; advertising TXT is supported on iOS.
  *
  * @public
  */
@@ -77,7 +75,6 @@ export interface MdnsBroadcastOptions {
 
   /**
    * Optional TXT key–value pairs (UTF-8 strings).
-   * @remarks May be ignored on Android due to platform limitations.
    */
   txt?: MdnsTxt;
 }
@@ -206,7 +203,7 @@ export interface mDNSPlugin {
    *
    * @param options - {@link MdnsDiscoverOptions}
    * @returns Promise resolving to `MdnsDiscoverResult`.
-   * @remarks The result list is normalized across platforms. On Android, `txt` is typically absent.
+   * @remarks The result list is normalized across platforms.
    */
   discover(options?: MdnsDiscoverOptions): Promise<MdnsDiscoverResult>;
 }

@@ -4,9 +4,11 @@ package com.devioarts.capacitor.mdns
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import kotlinx.coroutines.*
+import java.net.Inet4Address
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -23,7 +25,7 @@ import java.util.concurrent.atomic.AtomicReference
  *   since NSD APIs deliver callbacks on the main thread and expect a looper.
  *
  * Platform notes:
- * - Android NSD has no public API for TXT records.
+ * - Before Android 14 only one service can be resolved at a time, so services are resolved in turn.
  */
 class mDNS(
     context: Context,
@@ -33,8 +35,9 @@ class mDNS(
     data class MdnsService(
         val name: String,
         val type: String,
-        val host: String?, // numeric address (v4/v6) or null if resolve fails
-        val port: Int
+        val hosts: List<String>, // numeric addresses, IPv4 first
+        val port: Int,
+        val txt: Map<String, String>
     )
 
     /** NSD system service. */
@@ -60,6 +63,7 @@ class mDNS(
      * @param typeRaw Service type; trailing dot appended if missing (e.g., "_http._tcp.")
      * @param name    Instance name; OS may append " (n)" to ensure uniqueness.
      * @param port    TCP port (> 0).
+     * @param txt     TXT records.
      * @param onSuccess Called with the (potentially uniquified) registered name.
      * @param onError   Called on registration failure.
      */
@@ -67,6 +71,7 @@ class mDNS(
         typeRaw: String,
         name: String,
         port: Int,
+        txt: Map<String, String>,
         onSuccess: (String) -> Unit,
         onError: (Throwable) -> Unit
     ) {
@@ -81,6 +86,7 @@ class mDNS(
                 serviceType = type
                 serviceName = name
                 setPort(port)
+                txt.forEach { (key, value) -> setAttribute(key, value) }
             }
 
             val listener = object : NsdManager.RegistrationListener {
@@ -131,6 +137,8 @@ class mDNS(
         discListenerRef.getAndSet(null)?.let { safeStopDiscovery(it) }
         val found = mutableListOf<MdnsService>()
         val result = CompletableDeferred<List<MdnsService>>()
+        val waiting = ArrayDeque<NsdServiceInfo>()
+        var resolving = false
 
         // Normalization for "(n)" suffix appended by the OS.
         fun normalize(s: String): String = s.replace(Regex(" \\(\\d+\\)\$"), "")
@@ -152,17 +160,29 @@ class mDNS(
 
             override fun onServiceFound(si: NsdServiceInfo) {
                 if (targetName != null && !matchesTarget(si.serviceName)) return
+                waiting.addLast(si)
+                resolveNext(this)
+            }
 
-                val discoveryListener = this
+            private fun resolveNext(discoveryListener: NsdManager.DiscoveryListener) {
+                if (resolving || result.isCompleted) return
+                val si = waiting.removeFirstOrNull() ?: return
+                resolving = true
+                fun done() {
+                    resolving = false
+                    resolveNext(discoveryListener)
+                }
+                @Suppress("DEPRECATION")
                 nsd.resolveService(si, object : NsdManager.ResolveListener {
-                    override fun onResolveFailed(s: NsdServiceInfo, errorCode: Int) { /* ignore */ }
+                    override fun onResolveFailed(s: NsdServiceInfo, errorCode: Int) = done()
 
                     override fun onServiceResolved(s: NsdServiceInfo) {
                         val item = MdnsService(
                             name = s.serviceName,
                             type = s.serviceType,
-                            host = s.host?.hostAddress,
-                            port = s.port
+                            hosts = addresses(s),
+                            port = s.port,
+                            txt = s.attributes.mapValues { (_, v) -> v?.toString(Charsets.UTF_8) ?: "" }
                         )
                         found.add(item)
 
@@ -171,6 +191,7 @@ class mDNS(
                             safeStopDiscovery(discoveryListener)
                             if (!result.isCompleted) result.complete(found.toList())
                         }
+                        done()
                     }
                 })
             }
@@ -208,6 +229,13 @@ class mDNS(
     }
 
     // ---- Internal helpers ----------------------------------------------------
+
+    /** All addresses of a service, IPv4 first; before Android 14 the system names only one. */
+    @Suppress("DEPRECATION")
+    private fun addresses(s: NsdServiceInfo): List<String> {
+        val all = if (Build.VERSION.SDK_INT >= 34) s.hostAddresses else listOfNotNull(s.host)
+        return all.sortedBy { it !is Inet4Address }.mapNotNull { it.hostAddress }
+    }
 
     /** Best-effort unregister; NSD may throw if already unregistered. */
     private fun safeUnregister(l: NsdManager.RegistrationListener) {
